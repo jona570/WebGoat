@@ -1,0 +1,33 @@
+name: Mock Deploy PR
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit_sha:
+        description: "Merge commit SHA of the merged PR"
+        required: true
+        type: string
+
+permissions:
+  deployments: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Create deployment on the PR commit and mark it succeeded
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT_SHA: ${{ inputs.commit_sha }}
+        run: |
+          DEPLOY_ID=$(gh api "repos/${{ github.repository }}/deployments" \
+            -f ref="$COMMIT_SHA" \
+            -f environment="production" \
+            -F auto_merge=false \
+            -f 'required_contexts[]=' \
+            --jq '.id')
+
+          gh api "repos/${{ github.repository }}/deployments/${DEPLOY_ID}/statuses" \
+            -f state="success" \
+            -f description="Deployed merged autofix PR" \
+            -f environment_url="https://example.com"
