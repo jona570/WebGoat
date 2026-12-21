@@ -20,14 +20,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           COMMIT_SHA: ${{ inputs.commit_sha }}
         run: |
-          DEPLOY_ID=$(gh api "repos/${{ github.repository }}/deployments" \
-            -f ref="$COMMIT_SHA" \
-            -f environment="production" \
-            -F auto_merge=false \
-            -f 'required_contexts[]=' \
-            --jq '.id')
+          set -euo pipefail
 
-          gh api "repos/${{ github.repository }}/deployments/${DEPLOY_ID}/statuses" \
-            -f state="success" \
-            -f description="Deployed merged autofix PR" \
-            -f environment_url="https://example.com"
+          DEPLOY_ID=$(jq -n \
+            --arg ref "$COMMIT_SHA" \
+            '{ref: $ref, environment: "production", auto_merge: false, required_contexts: []}' \
+            | gh api --method POST "repos/${{ github.repository }}/deployments" --input - --jq '.id')
+
+          jq -n \
+            '{state: "success", description: "Deployed merged autofix PR", environment_url: "https://example.com"}' \
+            | gh api --method POST "repos/${{ github.repository }}/deployments/${DEPLOY_ID}/statuses" --input -
